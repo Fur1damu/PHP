@@ -1,0 +1,16 @@
+{
+    "name": "local/worktime",
+    "description": "Department worktime tracking and timesheets",
+    "type": "project",
+    "require": {
+        "php": "~8.5.0",
+        "ext-pdo_mysql": "*",
+        "ext-mbstring": "*",
+        "ext-session": "*",
+        "phpoffice/phpspreadsheet": "^5.12"
+    },
+    "require-dev": {"phpunit/phpunit": "^13.0"},
+    "autoload": {"psr-4": {"Worktime\\": "src/"}},
+    "config": {"sort-packages": true, "platform": {"php": "8.5.0"}},
+    "scripts": {"test": "phpunit"}
+}

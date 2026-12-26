@@ -1,0 +1,61 @@
+name: PHP and MySQL
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root
+          MYSQL_ROOT_HOST: '%'
+          MYSQL_DATABASE: worktime_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, mbstring, gd, zip, dom, fileinfo, simplexml, xml, xmlreader, xmlwriter
+          tools: composer:v2
+          coverage: none
+      - run: composer validate --no-check-publish
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer check-platform-reqs
+      - run: composer audit --locked
+      - name: Configure test accounts
+        run: |
+          mysql -h127.0.0.1 -uroot -pci-root <<'SQL'
+          CREATE USER 'worktime'@'%' IDENTIFIED BY 'ci-app';
+          CREATE USER 'worktime_migrate'@'%' IDENTIFIED BY 'ci-migrate';
+          GRANT SELECT, INSERT, UPDATE, DELETE ON worktime_test.* TO 'worktime'@'%';
+          GRANT SELECT, INSERT, CREATE, ALTER, INDEX, REFERENCES ON worktime_test.* TO 'worktime_migrate'@'%';
+          SQL
+          cat > config/local.php <<'PHP'
+          <?php
+          $config = require __DIR__ . '/example.php';
+          $config['dsn'] = 'mysql:host=127.0.0.1;dbname=worktime_test;charset=utf8mb4';
+          $config['password'] = 'ci-app';
+          $config['migration_password'] = 'ci-migrate';
+          $config['secure'] = false;
+          return $config;
+          PHP
+      - name: Migrate and run tests
+        env:
+          WORKTIME_CONFIG: ${{ github.workspace }}/config/local.php
+        run: |
+          php bin/console.php migrate
+          php bin/console.php migrate
+          composer test
+          php bin/console.php diagnose
+      - name: Check syntax
+        run: |
+          find src public config tests views bin -name '*.php' -print0 | xargs -0 -n1 php -l
+          node --check public/assets/timer.js
+          node --check tests/browser.mjs
