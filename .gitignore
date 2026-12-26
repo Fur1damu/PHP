@@ -1,0 +1,10 @@
+/vendor/
+/var/
+/config/local.php
+/.phpunit.cache/
+/output/
+/SteamLiteFPS/
+/SteamLiteFPS-*.zip
+/.env
+/.env.*
+/auth.json
